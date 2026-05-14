@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twitter Sentiment Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .transition-bg {
+            transition: background-color 0.5s ease;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen flex items-center justify-center transition-bg" id="body-bg">
+
+    <div
+        class="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md transform transition-all duration-300 hover:scale-105">
+        <div class="flex items-center justify-between mb-6">
+            <h1 class="text-2xl font-bold text-gray-800">Sentiment Analyzer</h1>
+            <svg class="w-8 h-8 text-blue-500" fill="currentColor" viewBox="0 0 24 24">
+                <path
+                    d="M24 4.557c-.883.392-1.832.656-2.828.775 1.017-.609 1.798-1.574 2.165-2.724-.951.564-2.005.974-3.127 1.195-.897-.957-2.178-1.555-3.594-1.555-3.179 0-5.515 2.966-4.797 6.045-4.091-.205-7.719-2.165-10.148-5.144-1.29 2.213-.669 5.108 1.523 6.574-.806-.026-1.566-.247-2.229-.616-.054 2.281 1.581 4.415 3.949 4.89-.693.188-1.452.232-2.224.084.626 1.956 2.444 3.379 4.6 3.419-2.07 1.623-4.678 2.348-7.29 2.04 2.179 1.397 4.768 2.212 7.548 2.212 9.142 0 14.307-7.721 13.995-14.646.962-.695 1.797-1.562 2.457-2.549z" />
+            </svg>
+        </div>
+
+        <textarea id="tweetInput" rows="4"
+            class="w-full p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none resize-none text-gray-700 placeholder-gray-400 mb-4"
+            placeholder="What's happening?"></textarea>
+
+        <div class="flex justify-end">
+            <button onclick="analyzeSentiment()" id="analyzeBtn"
+                class="bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-6 rounded-full transition duration-300 shadow-md flex items-center">
+                <span id="btnText">Analyze</span>
+                <svg id="spinner" class="animate-spin ml-2 h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg"
+                    fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                    </path>
+                </svg>
+            </button>
+        </div>
+
+        <div id="resultArea" class="mt-6 hidden opacity-0 transition-opacity duration-500">
+            <div class="flex items-center mb-2">
+                <span id="sentimentIcon" class="text-3xl mr-3"></span>
+                <h2 id="sentimentText" class="text-xl font-bold text-gray-800"></h2>
+            </div>
+
+            <div class="w-full bg-gray-200 rounded-full h-2.5 mb-1">
+                <div id="confidenceBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-1000"
+                    style="width: 0%"></div>
+            </div>
+            <p class="text-sm text-gray-500 text-right">Confidence: <span id="confidenceScore">0</span>%</p>
+
+            <!-- Explainability Section -->
+            <div id="influencersArea" class="mt-4 pt-4 border-t border-gray-300">
+                <p class="text-xs text-gray-500 uppercase font-semibold mb-2">Key Influencers</p>
+                <div id="influencersList" class="flex flex-wrap gap-2">
+                    <!-- Badges will be injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function analyzeSentiment() {
+            const text = document.getElementById('tweetInput').value;
+            if (!text.trim()) return;
+
+            const btn = document.getElementById('analyzeBtn');
+            const btnText = document.getElementById('btnText');
+            const spinner = document.getElementById('spinner');
+            const resultArea = document.getElementById('resultArea');
+            const bodyBg = document.getElementById('body-bg');
+            const influencersList = document.getElementById('influencersList');
+
+            // Loading state
+            btn.disabled = true;
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+            btnText.innerText = 'Analyzing...';
+            spinner.classList.remove('hidden');
+            resultArea.classList.add('hidden');
+            resultArea.classList.remove('opacity-100');
+            bodyBg.className = "bg-gray-100 min-h-screen flex items-center justify-center transition-bg"; // Reset bg
+            influencersList.innerHTML = ''; // Clear previous influencers
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+                const data = await response.json();
+
+                // Update UI
+                const isPositive = data.sentiment === 'Positive';
+                const color = isPositive ? 'green' : 'red';
+                const bgColor = isPositive ? 'bg-green-50' : 'bg-red-50'; // Soft background
+
+                document.getElementById('sentimentIcon').innerHTML = isPositive ? '✅' : '⚠️'; // Success / Warning icons
+                document.getElementById('sentimentText').innerText = data.sentiment;
+                document.getElementById('sentimentText').className = `text-xl font-bold text-${color}-600`;
+
+                const bar = document.getElementById('confidenceBar');
+                bar.className = `h-2.5 rounded-full transition-all duration-1000 bg-${color}-500`;
+                // Small delay to animate width
+                setTimeout(() => { bar.style.width = `${data.confidence * 100}%`; }, 100);
+
+                document.getElementById('confidenceScore').innerText = (data.confidence * 100).toFixed(1);
+
+                // Render Influencers
+                if (data.influencers && data.influencers.length > 0) {
+                    data.influencers.forEach(item => {
+                        const span = document.createElement('span');
+                        // If score > 0, it contributes to Positive (Green). If < 0, Negative (Red).
+                        const impactColor = item.score > 0 ? 'green' : 'red';
+                        span.className = `px-2 py-1 text-xs font-medium rounded-full bg-${impactColor}-100 text-${impactColor}-800 border border-${impactColor}-200`;
+                        span.innerText = `${item.word} (${item.score > 0 ? '+' : ''}${item.score.toFixed(2)})`;
+                        influencersList.appendChild(span);
+                    });
+                } else {
+                    influencersList.innerHTML = '<span class="text-xs text-gray-400">No strong influencers found.</span>';
+                }
+
+                // Show result
+                resultArea.classList.remove('hidden');
+                // Small delay for fade in
+                setTimeout(() => { resultArea.classList.add('opacity-100'); }, 50);
+
+                // Change background
+                bodyBg.className = `${bgColor} min-h-screen flex items-center justify-center transition-bg`;
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Something went wrong!');
+            } finally {
+                // Reset button
+                btn.disabled = false;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+                btnText.innerText = 'Analyze';
+                spinner.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+
+</html>
