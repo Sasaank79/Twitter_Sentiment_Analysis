@@ -1,0 +1,22 @@
+# Datasets
+*.csv
+*.zip
+raw_data/
+processed_data/
+
+# Models
+*.pkl
+bert_sentiment_model/
+results/
+logs/
+checkpoint-*/
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# System
+.DS_Store
+app.log

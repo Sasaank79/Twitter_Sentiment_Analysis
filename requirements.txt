@@ -1,0 +1,9 @@
+flask
+pandas
+scikit-learn
+nltk
+torch
+transformers
+datasets
+accelerate
+tf-keras
